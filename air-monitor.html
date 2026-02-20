@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirWatch — Air Quality Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1e;
+    --panel: #0f1829;
+    --panel2: #111d2e;
+    --border: #1e3050;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --good: #00e676;
+    --moderate: #ffeb3b;
+    --usg: #ff9800;
+    --unhealthy: #f44336;
+    --very-unhealthy: #9c27b0;
+    --hazardous: #7b1fa2;
+    --text: #e0f0ff;
+    --muted: #4a6080;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Glowing orb */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px;
+    right: -200px;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(0,229,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    animation: pulse 6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.7; }
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px;
+    height: 40px;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 0 16px rgba(0,229,255,0.3);
+    animation: logoGlow 3s ease-in-out infinite;
+  }
+
+  @keyframes logoGlow {
+    0%, 100% { box-shadow: 0 0 16px rgba(0,229,255,0.3); }
+    50% { box-shadow: 0 0 28px rgba(0,229,255,0.6); }
+  }
+
+  .logo h1 {
+    font-family: var(--sans);
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .logo h1 span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0,230,118,0.1);
+    border: 1px solid var(--good);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--good);
+    letter-spacing: 1px;
+  }
+
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--good);
+    border-radius: 50%;
+    animation: blink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  #last-updated {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* Config Panel */
+  .config-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .config-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-width: 200px;
+  }
+
+  .config-group label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .config-group input, .config-group select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .config-group input:focus, .config-group select:focus {
+    border-color: var(--accent);
+  }
+
+  .config-group input[type="password"] {
+    letter-spacing: 3px;
+  }
+
+  .btn {
+    padding: 10px 24px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+
+  .btn-primary:hover {
+    background: #33eeff;
+    box-shadow: 0 0 20px rgba(0,229,255,0.4);
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+
+  .btn-secondary:hover {
+    background: rgba(0,229,255,0.1);
+  }
+
+  /* Info strip */
+  .encoded-info {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 6px;
+    word-break: break-all;
+  }
+
+  .encoded-info span { color: var(--accent); }
+
+  /* Summary Cards */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .summary-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+
+  .summary-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+
+  .summary-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .card-value {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .card-unit {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .card-status {
+    font-family: var(--mono);
+    font-size: 10px;
+    margin-top: 8px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    display: inline-block;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  /* AQI Color Classes */
+  .good { color: var(--good); }
+  .moderate { color: var(--moderate); }
+  .usg { color: var(--usg); }
+  .unhealthy { color: var(--unhealthy); }
+  .very-unhealthy { color: #ce93d8; }
+  .hazardous { color: #b39ddb; }
+
+  .status-good { background: rgba(0,230,118,0.1); color: var(--good); border: 1px solid rgba(0,230,118,0.2); }
+  .status-moderate { background: rgba(255,235,59,0.1); color: var(--moderate); border: 1px solid rgba(255,235,59,0.2); }
+  .status-usg { background: rgba(255,152,0,0.1); color: var(--usg); border: 1px solid rgba(255,152,0,0.2); }
+  .status-unhealthy { background: rgba(244,67,54,0.1); color: var(--unhealthy); border: 1px solid rgba(244,67,54,0.2); }
+  .status-very-unhealthy { background: rgba(156,39,176,0.1); color: #ce93d8; border: 1px solid rgba(156,39,176,0.2); }
+  .status-hazardous { background: rgba(123,31,162,0.1); color: #b39ddb; border: 1px solid rgba(123,31,162,0.2); }
+
+  /* Main Content */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* Sensor Table */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,0,0,0.2);
+  }
+
+  td {
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    border-bottom: 1px solid rgba(30,48,80,0.5);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  tr:hover td { background: rgba(0,229,255,0.03); }
+
+  .sensor-name { color: var(--text); font-weight: 700; }
+  .sensor-location { color: var(--muted); font-size: 10px; }
+
+  /* Gauge */
+  .gauge-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+  }
+
+  .aqi-gauge {
+    position: relative;
+    width: 220px;
+    height: 130px;
+    margin-bottom: 16px;
+  }
+
+  .gauge-svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .gauge-value-text {
+    text-anchor: middle;
+    font-family: var(--mono);
+  }
+
+  .gauge-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .aqi-big {
+    font-size: 64px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .aqi-category {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* Pollutant bars */
+  .pollutant-list {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 20px 20px;
+  }
+
+  .pollutant-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pollutant-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    width: 60px;
+    flex-shrink: 0;
+  }
+
+  .pollutant-bar-bg {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .pollutant-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease;
+    background: var(--accent);
+  }
+
+  .pollutant-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+    width: 60px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Historical chart placeholder */
+  .chart-area {
+    padding: 20px;
+    height: 200px;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .bar-chart-bar {
+    flex: 1;
+    border-radius: 3px 3px 0 0;
+    transition: height 0.5s ease;
+    cursor: pointer;
+    position: relative;
+  }
+
+  .bar-chart-bar:hover { opacity: 0.8; }
+  .bar-chart-bar:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000;
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    margin-bottom: 4px;
+  }
+
+  /* Log */
+  .log-area {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    max-height: 160px;
+    overflow-y: auto;
+    margin-bottom: 24px;
+  }
+
+  .log-line { margin-bottom: 4px; }
+  .log-line .ts { color: var(--accent); margin-right: 8px; }
+  .log-line.ok { color: var(--good); }
+  .log-line.err { color: var(--unhealthy); }
+  .log-line.warn { color: var(--usg); }
+
+  /* AQI Scale strip */
+  .aqi-scale {
+    display: flex;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    height: 8px;
+  }
+
+  .scale-seg {
+    flex: 1;
+  }
+
+  /* Loading */
+  .loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    gap: 8px;
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* No data */
+  .no-data {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .no-data .icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  footer p {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  footer span { color: var(--accent); }
+
+  /* Refresh btn */
+  .refresh-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+
+  .refresh-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* animate in */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .summary-card, .panel, .log-area {
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .summary-card:nth-child(1) { animation-delay: 0.05s; }
+  .summary-card:nth-child(2) { animation-delay: 0.1s; }
+  .summary-card:nth-child(3) { animation-delay: 0.15s; }
+  .summary-card:nth-child(4) { animation-delay: 0.2s; }
+  .summary-card:nth-child(5) { animation-delay: 0.25s; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🌬</div>
+      <div>
+        <h1>Air<span>Watch</span></h1>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:1px">WIZKLUB PORTAL INTEGRATION</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        LIVE
+      </div>
+      <div id="last-updated">—</div>
+      <button class="refresh-btn" onclick="fetchData()">↻ REFRESH</button>
+    </div>
+  </header>
+
+  <!-- Config Panel -->
+  <div class="config-panel">
+    <div class="config-group">
+      <label>Wizklub Base URL</label>
+      <input type="text" id="baseUrl" placeholder="https://portal.wizklub.com/api" value="https://portal.wizklub.com/api">
+    </div>
+    <div class="config-group">
+      <label>API Key</label>
+      <input type="password" id="apiKey" placeholder="Enter your Wizklub API key" autocomplete="off">
+      <div class="encoded-info" id="encodedDisplay"></div>
+    </div>
+    <div class="config-group" style="min-width:140px;max-width:180px">
+      <label>Sensor / Site ID</label>
+      <input type="text" id="sensorId" placeholder="e.g. site_001">
+    </div>
+    <div class="config-group" style="min-width:120px;max-width:150px">
+      <label>Auto Refresh</label>
+      <select id="refreshInterval">
+        <option value="0">Off</option>
+        <option value="30000">30s</option>
+        <option value="60000" selected>1 min</option>
+        <option value="300000">5 min</option>
+        <option value="600000">10 min</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="saveAndFetch()">CONNECT</button>
+    <button class="btn btn-secondary" onclick="loadDemo()">DEMO DATA</button>
+  </div>
+
+  <!-- AQI Scale -->
+  <div class="aqi-scale" title="AQI Color Scale">
+    <div class="scale-seg" style="background:var(--good)" title="Good 0–50"></div>
+    <div class="scale-seg" style="background:var(--moderate)" title="Moderate 51–100"></div>
+    <div class="scale-seg" style="background:var(--usg)" title="Unhealthy for Sensitive 101–150"></div>
+    <div class="scale-seg" style="background:var(--unhealthy)" title="Unhealthy 151–200"></div>
+    <div class="scale-seg" style="background:#9c27b0" title="Very Unhealthy 201–300"></div>
+    <div class="scale-seg" style="background:#7b1fa2" title="Hazardous 301+"></div>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="summary-grid" id="summaryCards">
+    <div class="summary-card">
+      <div class="card-label">AQI</div>
+      <div class="card-value" id="cardAqi" style="color:var(--muted)">—</div>
+      <div class="card-unit">Air Quality Index</div>
+      <div class="card-status" id="cardStatus">AWAITING DATA</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">PM 2.5</div>
+      <div class="card-value" id="cardPm25" style="color:var(--accent)">—</div>
+      <div class="card-unit">µg/m³</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">PM 10</div>
+      <div class="card-value" id="cardPm10" style="color:var(--accent)">—</div>
+      <div class="card-unit">µg/m³</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">CO₂</div>
+      <div class="card-value" id="cardCo2" style="color:var(--accent)">—</div>
+      <div class="card-unit">ppm</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">Temperature</div>
+      <div class="card-value" id="cardTemp" style="color:var(--accent2)">—</div>
+      <div class="card-unit">°C</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-label">Humidity</div>
+      <div class="card-value" id="cardHumidity" style="color:#64b5f6">—</div>
+      <div class="card-unit">%</div>
+    </div>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="main-grid">
+    <!-- Sensor Table -->
+    <div class="panel" style="animation-delay:0.2s">
+      <div class="panel-header">
+        <div class="panel-title">Sensor Readings</div>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--muted)" id="sensorCount">—</div>
+      </div>
+      <div id="sensorTableArea">
+        <div class="no-data">
+          <div class="icon">📡</div>
+          Connect to Wizklub portal to see sensor data
+        </div>
+      </div>
+    </div>
+
+    <!-- AQI Gauge + Pollutant bars -->
+    <div class="panel" style="animation-delay:0.3s">
+      <div class="panel-header">
+        <div class="panel-title">AQI Overview</div>
+      </div>
+      <div class="gauge-container">
+        <svg class="gauge-svg" viewBox="0 0 200 110" style="width:200px;height:110px">
+          <defs>
+            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#00e676"/>
+              <stop offset="33%" stop-color="#ffeb3b"/>
+              <stop offset="55%" stop-color="#ff9800"/>
+              <stop offset="75%" stop-color="#f44336"/>
+              <stop offset="90%" stop-color="#9c27b0"/>
+              <stop offset="100%" stop-color="#7b1fa2"/>
+            </linearGradient>
+          </defs>
+          <!-- Track -->
+          <path d="M 20 95 A 80 80 0 0 1 180 95" fill="none" stroke="#1e3050" stroke-width="12" stroke-linecap="round"/>
+          <!-- Colored arc -->
+          <path d="M 20 95 A 80 80 0 0 1 180 95" fill="none" stroke="url(#gaugeGrad)" stroke-width="12" stroke-linecap="round" opacity="0.3"/>
+          <!-- Needle arc (filled based on AQI) -->
+          <path id="gaugeNeedle" d="M 20 95 A 80 80 0 0 1 20 95" fill="none" stroke="url(#gaugeGrad)" stroke-width="12" stroke-linecap="round" style="transition:stroke-dasharray 1s ease"/>
+          <!-- Center value -->
+          <text x="100" y="88" class="gauge-value-text" font-size="28" font-weight="800" fill="#e0f0ff" id="gaugeText">—</text>
+          <text x="100" y="105" class="gauge-value-text" font-size="9" fill="#4a6080" letter-spacing="2">AQI</text>
+        </svg>
+        <div class="aqi-category" id="gaugeCategory" style="color:var(--muted)">AWAITING DATA</div>
+      </div>
+      <div class="pollutant-list" id="pollutantList">
+        <div style="color:var(--muted);font-family:var(--mono);font-size:11px;text-align:center;padding:12px 0">No data yet</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Chart -->
+  <div class="panel" style="margin-bottom:20px;animation-delay:0.35s">
+    <div class="panel-header">
+      <div class="panel-title">24-Hour AQI History</div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--muted)">HOURLY</div>
+    </div>
+    <div class="chart-area" id="historyChart">
+      <div style="color:var(--muted);font-family:var(--mono);font-size:11px;width:100%;text-align:center;align-self:center">No historical data</div>
+    </div>
+  </div>
+
+  <!-- Activity Log -->
+  <div class="log-area scrollbar-thin" id="logArea">
+    <div class="log-line"><span class="ts">SYSTEM</span> AirWatch initialized — waiting for connection</div>
+  </div>
+
+  <footer>
+    <p>AirWatch v1.0 — Powered by <span>Wizklub</span> Portal API | API credentials encoded via Base64</p>
+    <p>Coimbatore, Tamil Nadu, IN | <span id="footerTime">—</span></p>
+  </footer>
+
+</div>
+
+<script>
+/* =============================================
+   CREDENTIAL ENCODING UTILITY
+   API key is Base64-encoded before storage/use
+   ============================================= */
+const Creds = {
+  encode(raw) {
+    return btoa(unescape(encodeURIComponent(raw)));
+  },
+  decode(encoded) {
+    try {
+      return decodeURIComponent(escape(atob(encoded)));
+    } catch {
+      return null;
+    }
+  },
+  // Store encoded in sessionStorage (not plain text)
+  save(apiKey, baseUrl, sensorId) {
+    sessionStorage.setItem('wk_ak', this.encode(apiKey));
+    sessionStorage.setItem('wk_bu', this.encode(baseUrl));
+    if (sensorId) sessionStorage.setItem('wk_si', this.encode(sensorId));
+  },
+  load() {
+    const ak = sessionStorage.getItem('wk_ak');
+    const bu = sessionStorage.getItem('wk_bu');
+    const si = sessionStorage.getItem('wk_si');
+    return {
+      apiKey: ak ? this.decode(ak) : '',
+      baseUrl: bu ? this.decode(bu) : 'https://portal.wizklub.com/api',
+      sensorId: si ? this.decode(si) : ''
+    };
+  }
+};
+
+/* ============================================
+   API CLIENT (Wizklub Portal)
+   ============================================ */
+const WizklubAPI = {
+  async fetchAirQuality(baseUrl, apiKey, sensorId) {
+    const endpoint = sensorId
+      ? `${baseUrl}/air-quality/sensors/${sensorId}`
+      : `${baseUrl}/air-quality/current`;
+
+    const res = await fetch(endpoint, {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'X-API-Key': apiKey,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      }
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+    return res.json();
+  },
+
+  async fetchHistory(baseUrl, apiKey, sensorId, hours = 24) {
+    const endpoint = sensorId
+      ? `${baseUrl}/air-quality/sensors/${sensorId}/history?hours=${hours}`
+      : `${baseUrl}/air-quality/history?hours=${hours}`;
+
+    const res = await fetch(endpoint, {
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'X-API-Key': apiKey,
+        'Accept': 'application/json'
+      }
+    });
+
+    if (!res.ok) return null;
+    return res.json();
+  }
+};
+
+/* ============================================
+   AQI UTILS
+   ============================================ */
+function aqiCategory(aqi) {
+  if (aqi <= 50)  return { label: 'GOOD',                  cls: 'good',          statusCls: 'status-good' };
+  if (aqi <= 100) return { label: 'MODERATE',              cls: 'moderate',      statusCls: 'status-moderate' };
+  if (aqi <= 150) return { label: 'UNHEALTHY FOR SENSITIVE', cls: 'usg',         statusCls: 'status-usg' };
+  if (aqi <= 200) return { label: 'UNHEALTHY',             cls: 'unhealthy',     statusCls: 'status-unhealthy' };
+  if (aqi <= 300) return { label: 'VERY UNHEALTHY',        cls: 'very-unhealthy',statusCls: 'status-very-unhealthy' };
+  return           { label: 'HAZARDOUS',                   cls: 'hazardous',     statusCls: 'status-hazardous' };
+}
+
+function aqiColor(aqi) {
+  if (aqi <= 50)  return '#00e676';
+  if (aqi <= 100) return '#ffeb3b';
+  if (aqi <= 150) return '#ff9800';
+  if (aqi <= 200) return '#f44336';
+  if (aqi <= 300) return '#9c27b0';
+  return '#7b1fa2';
+}
+
+/* ============================================
+   GAUGE UPDATE
+   ============================================ */
+function updateGauge(aqi) {
+  const maxAqi = 400;
+  const pct = Math.min(aqi / maxAqi, 1);
+  // Arc goes from 20,95 to 180,95 (180° half-circle, r=80)
+  const r = 80;
+  const cx = 100, cy = 95;
+  const startAngle = Math.PI;
+  const endAngle = startAngle + pct * Math.PI;
+  const x1 = cx + r * Math.cos(startAngle);
+  const y1 = cy + r * Math.sin(startAngle);
+  const x2 = cx + r * Math.cos(endAngle);
+  const y2 = cy + r * Math.sin(endAngle);
+  const largeArc = pct > 0.5 ? 1 : 0;
+
+  const needle = document.getElementById('gaugeNeedle');
+  if (pct > 0.005) {
+    needle.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`);
+  } else {
+    needle.setAttribute('d', `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`);
+  }
+
+  document.getElementById('gaugeText').textContent = aqi;
+  document.getElementById('gaugeText').style.fill = aqiColor(aqi);
+}
+
+/* ============================================
+   RENDER FUNCTIONS
+   ============================================ */
+function renderSummary(data) {
+  const aqi = data.aqi || data.AQI || 0;
+  const cat = aqiCategory(aqi);
+  const color = aqiColor(aqi);
+
+  document.getElementById('cardAqi').textContent = aqi;
+  document.getElementById('cardAqi').style.color = color;
+  document.getElementById('cardStatus').textContent = cat.label;
+  document.getElementById('cardStatus').className = `card-status ${cat.statusCls}`;
+
+  document.getElementById('cardPm25').textContent = data.pm25 ?? data.PM25 ?? '—';
+  document.getElementById('cardPm10').textContent = data.pm10 ?? data.PM10 ?? '—';
+  document.getElementById('cardCo2').textContent = data.co2 ?? data.CO2 ?? '—';
+  document.getElementById('cardTemp').textContent = data.temperature ?? data.temp ?? '—';
+  document.getElementById('cardHumidity').textContent = data.humidity ?? '—';
+
+  updateGauge(aqi);
+
+  const catEl = document.getElementById('gaugeCategory');
+  catEl.textContent = cat.label;
+  catEl.style.color = color;
+}
+
+function renderPollutants(data) {
+  const pollutants = [
+    { name: 'PM 2.5',  val: data.pm25  ?? data.PM25,  max: 250, unit: 'µg/m³' },
+    { name: 'PM 10',   val: data.pm10  ?? data.PM10,  max: 430, unit: 'µg/m³' },
+    { name: 'CO₂',     val: data.co2   ?? data.CO2,   max: 5000, unit: 'ppm' },
+    { name: 'NO₂',     val: data.no2   ?? data.NO2,   max: 200, unit: 'µg/m³' },
+    { name: 'O₃',      val: data.o3    ?? data.O3,    max: 180, unit: 'µg/m³' },
+    { name: 'SO₂',     val: data.so2   ?? data.SO2,   max: 350, unit: 'µg/m³' },
+    { name: 'CO',      val: data.co    ?? data.CO,    max: 10,  unit: 'mg/m³' },
+    { name: 'TVOC',    val: data.tvoc  ?? data.TVOC,  max: 1000, unit: 'ppb' },
+  ].filter(p => p.val != null && !isNaN(p.val));
+
+  const list = document.getElementById('pollutantList');
+  if (!pollutants.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-family:var(--mono);font-size:11px;text-align:center;padding:12px 0">No pollutant data</div>';
+    return;
+  }
+
+  list.innerHTML = pollutants.map(p => {
+    const pct = Math.min((p.val / p.max) * 100, 100).toFixed(1);
+    const barColor = p.val > p.max * 0.75 ? 'var(--unhealthy)' : p.val > p.max * 0.5 ? 'var(--usg)' : 'var(--accent)';
+    return `
+      <div class="pollutant-row">
+        <div class="pollutant-name">${p.name}</div>
+        <div class="pollutant-bar-bg">
+          <div class="pollutant-bar-fill" style="width:${pct}%;background:${barColor}"></div>
+        </div>
+        <div class="pollutant-val">${p.val} <span style="color:var(--muted);font-size:9px">${p.unit}</span></div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderSensorTable(data) {
+  const sensors = data.sensors || data.devices || (Array.isArray(data) ? data : [data]);
+  const area = document.getElementById('sensorTableArea');
+  document.getElementById('sensorCount').textContent = `${sensors.length} sensor${sensors.length !== 1 ? 's' : ''}`;
+
+  if (!sensors.length) {
+    area.innerHTML = '<div class="no-data"><div class="icon">📡</div>No sensors found</div>';
+    return;
+  }
+
+  area.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Sensor / Location</th>
+          <th>AQI</th>
+          <th>PM2.5</th>
+          <th>PM10</th>
+          <th>Temp</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${sensors.map(s => {
+          const aqi = s.aqi ?? s.AQI ?? '—';
+          const cat = typeof aqi === 'number' ? aqiCategory(aqi) : null;
+          const color = typeof aqi === 'number' ? aqiColor(aqi) : 'var(--muted)';
+          return `
+          <tr>
+            <td>
+              <div class="sensor-name">${s.name ?? s.sensor_name ?? s.id ?? 'Sensor'}</div>
+              <div class="sensor-location">${s.location ?? s.address ?? s.site ?? ''}</div>
+            </td>
+            <td style="color:${color};font-weight:700">${aqi}</td>
+            <td>${s.pm25 ?? s.PM25 ?? '—'}</td>
+            <td>${s.pm10 ?? s.PM10 ?? '—'}</td>
+            <td>${s.temperature ?? s.temp ?? '—'}</td>
+            <td>${cat ? `<span class="card-status ${cat.statusCls}" style="font-size:9px">${cat.label}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderHistory(histData) {
+  const chart = document.getElementById('historyChart');
+  if (!histData) {
+    chart.innerHTML = '<div style="color:var(--muted);font-family:var(--mono);font-size:11px;width:100%;text-align:center;align-self:center">No historical data available</div>';
+    return;
+  }
+
+  const points = histData.data ?? histData.history ?? histData.readings ?? [];
+  if (!points.length) {
+    chart.innerHTML = '<div style="color:var(--muted);font-family:var(--mono);font-size:11px;width:100%;text-align:center;align-self:center">No historical data</div>';
+    return;
+  }
+
+  const maxVal = Math.max(...points.map(p => p.aqi ?? p.AQI ?? 0)) || 1;
+  const maxH = 160;
+
+  chart.innerHTML = points.map(p => {
+    const aqi = p.aqi ?? p.AQI ?? 0;
+    const h = Math.max(4, (aqi / maxVal) * maxH);
+    const color = aqiColor(aqi);
+    const time = p.timestamp ? new Date(p.timestamp).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+    return `<div class="bar-chart-bar" style="height:${h}px;background:${color};opacity:0.75" data-tip="AQI:${aqi} ${time}"></div>`;
+  }).join('');
+}
+
+/* ============================================
+   LOG
+   ============================================ */
+function log(msg, type = '') {
+  const area = document.getElementById('logArea');
+  const ts = new Date().toLocaleTimeString();
+  const div = document.createElement('div');
+  div.className = `log-line ${type}`;
+  div.innerHTML = `<span class="ts">${ts}</span>${msg}`;
+  area.prepend(div);
+  // Keep log to 50 lines
+  while (area.children.length > 50) area.removeChild(area.lastChild);
+}
+
+/* ============================================
+   FETCH DATA
+   ============================================ */
+let autoRefreshTimer = null;
+
+async function fetchData() {
+  const creds = Creds.load();
+  if (!creds.apiKey) {
+    log('No API key configured — use DEMO DATA or enter credentials', 'warn');
+    return;
+  }
+
+  log('Connecting to Wizklub portal…');
+
+  try {
+    const [airData, histData] = await Promise.allSettled([
+      WizklubAPI.fetchAirQuality(creds.baseUrl, creds.apiKey, creds.sensorId),
+      WizklubAPI.fetchHistory(creds.baseUrl, creds.apiKey, creds.sensorId)
+    ]);
+
+    if (airData.status === 'fulfilled') {
+      const d = airData.value;
+      renderSummary(d);
+      renderPollutants(d);
+      renderSensorTable(d);
+      log('Air quality data fetched successfully', 'ok');
+    } else {
+      log(`Error fetching data: ${airData.reason?.message}`, 'err');
+    }
+
+    if (histData.status === 'fulfilled') {
+      renderHistory(histData.value);
+    }
+
+    document.getElementById('last-updated').textContent =
+      'Updated ' + new Date().toLocaleTimeString();
+
+  } catch (err) {
+    log(`Connection failed: ${err.message}`, 'err');
+  }
+}
+
+function saveAndFetch() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const baseUrl = document.getElementById('baseUrl').value.trim();
+  const sensorId = document.getElementById('sensorId').value.trim();
+
+  if (!apiKey) {
+    log('Please enter an API key', 'warn');
+    return;
+  }
+
+  Creds.save(apiKey, baseUrl, sensorId);
+
+  const encoded = Creds.encode(apiKey);
+  document.getElementById('encodedDisplay').innerHTML =
+    `Encoded: <span>${encoded.substring(0, 32)}…</span>`;
+  document.getElementById('apiKey').value = '';
+
+  log('Credentials saved (encoded). Connecting…', 'ok');
+
+  // Setup auto refresh
+  clearInterval(autoRefreshTimer);
+  const interval = parseInt(document.getElementById('refreshInterval').value);
+  if (interval > 0) {
+    autoRefreshTimer = setInterval(fetchData, interval);
+    log(`Auto-refresh set to every ${interval / 1000}s`);
+  }
+
+  fetchData();
+}
+
+/* ============================================
+   DEMO DATA (offline demo)
+   ============================================ */
+function loadDemo() {
+  log('Loading demo data…');
+
+  const demoData = {
+    aqi: 87,
+    pm25: 42.3,
+    pm10: 68.1,
+    co2: 612,
+    temperature: 28.5,
+    humidity: 65,
+    no2: 31.2,
+    o3: 44.8,
+    so2: 12.3,
+    co: 1.2,
+    tvoc: 180,
+    sensors: [
+      { name: 'Classroom Block A', location: 'Ground Floor', aqi: 87, pm25: 42.3, pm10: 68.1, temperature: 28.5 },
+      { name: 'Library Zone', location: 'First Floor', aqi: 62, pm25: 28.1, pm10: 45.6, temperature: 24.2 },
+      { name: 'Science Lab', location: 'Second Floor', aqi: 113, pm25: 55.4, pm10: 90.2, temperature: 27.8 },
+      { name: 'Cafeteria', location: 'Ground Floor', aqi: 44, pm25: 18.7, pm10: 32.1, temperature: 30.1 },
+      { name: 'Outdoor Court', location: 'Exterior', aqi: 35, pm25: 12.5, pm10: 22.4, temperature: 33.2 },
+    ]
+  };
+
+  const histPoints = Array.from({ length: 24 }, (_, i) => ({
+    aqi: Math.round(40 + Math.random() * 80 + Math.sin(i / 4) * 20),
+    timestamp: new Date(Date.now() - (23 - i) * 3600000).toISOString()
+  }));
+
+  renderSummary(demoData);
+  renderPollutants(demoData);
+  renderSensorTable(demoData);
+  renderHistory({ data: histPoints });
+
+  document.getElementById('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  log('Demo data loaded — showing simulated Wizklub sensor readings', 'ok');
+}
+
+/* ============================================
+   CLOCK
+   ============================================ */
+function updateClock() {
+  document.getElementById('footerTime').textContent = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit',
+    day: '2-digit', month: 'short', year: 'numeric'
+  });
+}
+
+setInterval(updateClock, 1000);
+updateClock();
+
+/* ============================================
+   ENCODE PREVIEW on key input
+   ============================================ */
+document.getElementById('apiKey').addEventListener('input', function() {
+  const v = this.value.trim();
+  const el = document.getElementById('encodedDisplay');
+  if (v.length > 3) {
+    const enc = Creds.encode(v);
+    el.innerHTML = `Preview encoded: <span>${enc.substring(0, 24)}…</span>`;
+  } else {
+    el.innerHTML = '';
+  }
+});
+
+/* Init */
+log('Ready — enter Wizklub API credentials or click DEMO DATA');
+</script>
+</body>
+</html>
